@@ -81,7 +81,12 @@ public class MainActivity extends Activity {
                 autoOn = !autoOn;
                 autoBtn.setText(autoOn ? "自动：开" : "自动：关");
                 Toast.makeText(MainActivity.this, autoOn ? "自动点击已开" : "自动点击已关", Toast.LENGTH_SHORT).show();
-                if (autoOn) inject(web);
+                if (autoOn) {
+                    web.evaluateJavascript("window.__luoxiStudyOn && window.__luoxiStudyOn()", null);
+                    inject(web);
+                } else {
+                    web.evaluateJavascript("window.__luoxiStudyOff && window.__luoxiStudyOff()", null);
+                }
             }
         });
         bar.addView(autoBtn);

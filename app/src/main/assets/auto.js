@@ -9,38 +9,35 @@
     if (document.body && !badge.parentNode) document.body.appendChild(badge);
   }
 
+  function walkVideos(doc, out, depth, seen) {
+    if (!doc || depth > 6 || seen.indexOf(doc) >= 0) return;
+    seen.push(doc);
+    var list = doc.querySelectorAll('video');
+    for (var i = 0; i < list.length; i++) out.push(list[i]);
+    var frames = doc.querySelectorAll('iframe');
+    for (var j = 0; j < frames.length; j++) {
+      try { walkVideos(frames[j].contentDocument, out, depth + 1, seen); } catch (e) {}
+    }
+  }
+
   function collectVideos() {
     var out = [];
-    var list = document.querySelectorAll('video');
-    for (var i = 0; i < list.length; i++) out.push(list[i]);
-    var frames = document.querySelectorAll('iframe');
-    for (var j = 0; j < frames.length; j++) {
-      try {
-        var d = frames[j].contentDocument;
-        if (!d) continue;
-        var fl = d.querySelectorAll('video');
-        for (var k = 0; k < fl.length; k++) out.push(fl[k]);
-      } catch (e) {}
-    }
+    walkVideos(document, out, 0, []);
     return out;
   }
 
-  function diag() {
-    var vs = document.querySelectorAll('video').length;
-    var frames = document.querySelectorAll('iframe');
-    var ok = 0, fv = 0, srcs = [];
-    for (var i = 0; i < frames.length; i++) {
+  function countFrames(doc, depth, seen) {
+    if (!doc || depth > 6 || seen.indexOf(doc) >= 0) return { f: 0 };
+    seen.push(doc);
+    var frames = doc.querySelectorAll('iframe');
+    var total = frames.length;
+    for (var j = 0; j < frames.length; j++) {
       try {
-        var d = frames[i].contentDocument;
-        if (d) { ok++; fv += d.querySelectorAll('video').length; }
+        var d = frames[j].contentDocument;
+        if (d) total += countFrames(d, depth + 1, seen).f;
       } catch (e) {}
-      var s = frames[i].getAttribute('src') || '';
-      if (s && srcs.length < 2) {
-        s = s.replace(/^https?:\/\//, '').replace(/\?.*$/, '');
-        srcs.push(s.slice(0, 26));
-      }
     }
-    return 'v' + vs + ' f' + frames.length + ' ok' + ok + ' fv' + fv + (srcs.length ? ' ' + srcs.join(' ') : '');
+    return { f: total };
   }
 
   function tick() {
@@ -58,7 +55,7 @@
         }
       } catch (e) {}
     }
-    badge.textContent = '洛汐 ' + diag() + ' | 推到93%的 ' + vs.length + ' 个';
+    badge.textContent = '洛汐 视频' + vs.length + ' | 层' + (countFrames(document, 0, []).f || 0) + ' | 推到93%的 ' + vs.length + ' 个';
   }
 
   setInterval(tick, 3000);

@@ -31,18 +31,55 @@
     }
     return out;
   }
+  function depthOf(el) { var d = 0; while (el) { d++; el = el.parentElement; } return d; }
   function findNextButton() {
     var ds = docsAll();
+    var best = null, bestDepth = -1;
     for (var i = 0; i < ds.length; i++) {
-      var els = ds[i].querySelectorAll('a,button,div,span,li');
-      for (var j = 0; j < els.length; j++) {
-        var el = els[j];
-        if (el.children.length > 0) continue;
+      var all = ds[i].querySelectorAll('a,button,div,span,li,em,strong,p');
+      for (var j = 0; j < all.length; j++) {
+        var el = all[j];
         var t = (el.textContent || '').replace(/\s+/g, '');
-        if (t === '下一节' || t === '下一章') return { el: el, label: t };
+        if (t.indexOf('下一节') >= 0 && t.length <= 8) {
+          var d = depthOf(el);
+          if (d > bestDepth) { bestDepth = d; best = el; }
+        }
       }
     }
-    return null;
+    return best;
+  }
+  function scrollAllToBottom() {
+    var ds = docsAll();
+    for (var i = 0; i < ds.length; i++) {
+      try {
+        var d = ds[i];
+        d.documentElement.scrollTop = d.documentElement.scrollHeight;
+        if (d.body) d.body.scrollTop = d.body.scrollHeight;
+      } catch (e) {}
+    }
+  }
+  function tryPlay(v, msg) {
+    if (!v.paused) return false;
+    try {
+      var p = v.play();
+      if (p && p.catch) p.catch(function () {});
+    } catch (e) {}
+    if (!v.dataset.lxClick) {
+      v.dataset.lxClick = '1';
+      setTimeout(function () {
+        if (!v.paused) return;
+        try { v.click(); } catch (e) {}
+        try {
+          var box = v.parentElement;
+          for (var k = 0; k < 3 && box; k++) {
+            var btn = box.querySelector('[class*="play"],[class*="Play"],[title*="播放"]');
+            if (btn && btn !== v) { btn.click(); break; }
+            box = box.parentElement;
+          }
+        } catch (e) {}
+      }, 1200);
+    }
+    return true;
   }
 
   window.__luoxiStudyOff = function () { window.__luoxiOff = true; badge.textContent = '洛汐自动：已关'; };
@@ -60,7 +97,7 @@
         var target = v.duration * 0.93;
         if (v.currentTime < target) v.currentTime = target;
         if (!v.ended && v.currentTime < v.duration - 0.5) {
-          if (v.paused) { var p = v.play(); if (p && p.catch) p.catch(function () {}); }
+          if (v.paused) tryPlay(v);
           pending++;
         } else {
           ended++;
@@ -71,11 +108,20 @@
     var waited = Date.now() - bootAt;
     var ready = (vs.length > 0 && pending === 0) || (vs.length === 0 && waited > 8000);
     if (ready && !window.__luoxiNextTried && pending === 0 && waited > 4000) {
+      scrollAllToBottom();
       var nb = findNextButton();
       if (nb) {
         window.__luoxiNextTried = true;
-        badge.textContent = msg + '，点' + nb.label;
-        setTimeout(function () { try { nb.el.click(); } catch (e) {} }, 1500);
+        badge.textContent = msg + '，点下一节';
+        setTimeout(function () {
+          try { nb.scrollIntoView({ block: 'center' }); } catch (e) {}
+          try { nb.click(); } catch (e) {}
+          try {
+            nb.dispatchEvent(new MouseEvent('mousedown', { bubbles: true }));
+            nb.dispatchEvent(new MouseEvent('mouseup', { bubbles: true }));
+            nb.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+          } catch (e) {}
+        }, 1500);
         return;
       } else {
         msg += '，没找着下一节';
